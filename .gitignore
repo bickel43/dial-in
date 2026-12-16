@@ -8,3 +8,6 @@ dist/
 .build-venv/
 packaging/version_info.txt
 .build-venv-linux/
+
+# Personal Claude instructions (kept private)
+CLAUDE.local.md
