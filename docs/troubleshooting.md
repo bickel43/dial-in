@@ -12,6 +12,9 @@ Check Task Manager for a leftover slicer process; some slicers keep running in t
 **"… is a built-in preset and can't be edited."**
 Save your own copy in the slicer ("Save as"; in Cura, "Create profile from current settings"), select it, then press **Reload** on the Tune page.
 
+**"Lost the connection to the Dial-in server".**
+Dial-in's window talks to a small server running in the background, which stops shortly after the window closes. Before 2.0.2 it also stopped when the window sat minimized, hidden behind other windows or asleep for a few minutes, because browsers slow down hidden windows. Update to 2.0.2 or later. If you see it after closing Dial-in yourself, just start Dial-in again.
+
 **The printer shows "Offline" or "Not connected".**
 
 - Open the same address in your browser. If Mainsail, Fluidd or OctoPrint loads there, use exactly that address in Dial-in.
