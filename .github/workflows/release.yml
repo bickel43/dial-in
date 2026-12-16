@@ -1,0 +1,113 @@
+name: Release
+
+# Push a tag matching app/version.py. This builds the Windows installer, the Windows
+# portable zip and the Linux tarball, and attaches them to a draft release.
+#   v2.1.0         stable  -> must be on main;  published as a normal release
+#   v2.1.0-beta.1  beta    -> must be on beta;  published as a pre-release
+# Review the draft, then publish it. Installed copies pick it up from there.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      prerelease: ${{ steps.v.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: v
+        run: |
+          v=$(python3 packaging/version_info.py)
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          case "$v" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
+      - name: Tag matches app/version.py
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          [ "v${{ steps.v.outputs.version }}" = "${{ github.ref_name }}" ] || { echo "Tag ${{ github.ref_name }} doesn't match app/version.py (${{ steps.v.outputs.version }})"; exit 1; }
+      - name: Tag is on the right branch
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          if [ "${{ steps.v.outputs.prerelease }}" = "true" ]; then want=beta; else want=main; fi
+          git merge-base --is-ancestor "$GITHUB_SHA" "origin/$want" || { echo "${{ github.ref_name }} must be tagged on $want"; exit 1; }
+
+  windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: python tests/test_backend.py
+      - name: Point update checks at this repository
+        run: python packaging/set_update_repo.py "${{ github.repository }}"
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
+      - name: Build installer and portable zip
+        shell: pwsh
+        run: ./packaging/build.ps1 -AppUrl "${{ github.server_url }}/${{ github.repository }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            dist/*.exe
+            dist/*.zip
+
+  linux:
+    needs: check
+    # The oldest supported runner, so the build runs on older distros too (glibc 2.35+)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: python tests/test_backend.py
+      - name: Point update checks at this repository
+        run: python packaging/set_update_repo.py "${{ github.repository }}"
+      - name: Build tarball
+        run: sh packaging/build_linux.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: dist/*.tar.gz
+
+  release:
+    needs: [check, windows, linux]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: out
+          merge-multiple: true
+      - name: Checksums
+        working-directory: out
+        run: sha256sum * | tee SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          draft: true
+          prerelease: ${{ needs.check.outputs.prerelease == 'true' }}
+          name: Dial-in ${{ needs.check.outputs.version }}
+          generate_release_notes: true
+          files: out/*

@@ -1,0 +1,10 @@
+{
+ "version": 2,
+ "name": "Extruder 1",
+ "inherits": "",
+ "metadata": {
+  "machine": "dialin_demo",
+  "position": "0"
+ },
+ "settings": {}
+}

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Dial-in</title>
+  <link rel="icon" href="./icon.svg">
+  <script>
+    // Apply the saved theme before first paint so there is no flash.
+    try {
+      var p = JSON.parse(localStorage.getItem('dialin-prefs') || '{}');
+      document.documentElement.dataset.theme = p.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'oled' : 'swiss');
+      document.documentElement.dataset.density = p.density || 'comfortable';
+    } catch (e) { document.documentElement.dataset.theme = 'oled'; }
+  </script>
+  <script type="module" crossorigin src="./assets/index-2EYpGeQV.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-C3sIHRpY.css">
+</head>
+<body>
+  <div id="app"></div>
+</body>
+</html>

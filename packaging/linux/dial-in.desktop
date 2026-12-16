@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Dial-in
+GenericName=3D printer manager
+Comment=Printer management, diagnosis and slicer tuning
+Exec=@BIN@
+Icon=dial-in
+Terminal=false
+Categories=Utility;Engineering;
+Keywords=3D printer;Klipper;Moonraker;OctoPrint;OrcaSlicer;PrusaSlicer;Cura;slicer;
+StartupWMClass=Dial-in

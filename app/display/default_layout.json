@@ -1,0 +1,187 @@
+{
+ "v": 1,
+ "screens": [
+  {
+   "id": "main",
+   "label": "Status",
+   "group": "__stock_plus",
+   "items": [
+    {
+     "id": "9j82yz",
+     "row": 0,
+     "col": 0,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "ext"
+      }
+     ]
+    },
+    {
+     "id": "whn32j",
+     "row": 0,
+     "col": 10,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "fan"
+      }
+     ]
+    },
+    {
+     "id": "htdbmi",
+     "row": 1,
+     "col": 0,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "bed"
+      }
+     ]
+    },
+    {
+     "id": "pg9i7c",
+     "row": 1,
+     "col": 10,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "speed"
+      }
+     ]
+    },
+    {
+     "id": "obpx00",
+     "row": 2,
+     "col": 0,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "pbar",
+       "w": 10,
+       "pct": true
+      }
+     ]
+    },
+    {
+     "id": "lcqb98",
+     "row": 2,
+     "col": 10,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "elapsed"
+      }
+     ]
+    },
+    {
+     "id": "1xvvdl",
+     "row": 3,
+     "col": 0,
+     "when": "printing",
+     "period": 4,
+     "pages": [
+      {
+       "type": "filename",
+       "w": 16
+      },
+      {
+       "type": "left"
+      },
+      {
+       "type": "filz"
+      }
+     ]
+    },
+    {
+     "id": "tnsucy",
+     "row": 3,
+     "col": 0,
+     "when": "idle",
+     "period": 4,
+     "pages": [
+      {
+       "type": "status",
+       "w": 16,
+       "msg": true
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "pos",
+   "label": "Position",
+   "group": "__pos_screen",
+   "items": [
+    {
+     "id": "qxau1b",
+     "row": 0,
+     "col": 0,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "xy"
+      }
+     ]
+    },
+    {
+     "id": "ay4go9",
+     "row": 1,
+     "col": 0,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "z"
+      }
+     ]
+    },
+    {
+     "id": "w7yhrb",
+     "row": 2,
+     "col": 0,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "probe"
+      }
+     ]
+    },
+    {
+     "id": "q8glfw",
+     "row": 3,
+     "col": 0,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "mesh"
+      }
+     ]
+    },
+    {
+     "id": "nwoyjo",
+     "row": 3,
+     "col": 10,
+     "when": "always",
+     "period": 4,
+     "pages": [
+      {
+       "type": "mcu"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "extra": "# Menu entries, added to the top of the main menu.\n[menu __main __prep]\ntype: list\nname: Prepare\nindex: 0\n\n[menu __main __prep __home]\ntype: command\nname: Home all\ngcode: G28\n\n[menu __main __prep __pla]\ntype: command\nname: Preheat PLA\ngcode:\n  M140 S60\n  M104 S200\n\n[menu __main __prep __petg]\ntype: command\nname: Preheat PETG\ngcode:\n  M140 S75\n  M104 S235\n\n[menu __main __prep __cool]\ntype: command\nname: Cooldown\ngcode:\n  M104 S0\n  M140 S0\n\n[menu __main __level]\ntype: list\nname: Leveling\nindex: 1\n\n[menu __main __level __screws]\ntype: command\nname: Screw tilt\ngcode:\n  G28\n  SCREWS_TILT_CALCULATE\n\n[menu __main __level __mesh]\ntype: command\nname: Bed mesh\ngcode:\n  G28\n  BED_MESH_CALIBRATE\n\n[menu __main __level __reset]\ntype: command\nname: Probe reset\ngcode: BLTOUCH_DEBUG COMMAND=reset\n\n[menu __main __level __save]\ntype: command\nname: Save config\ngcode: SAVE_CONFIG\n"
+}

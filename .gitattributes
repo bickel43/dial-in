@@ -1,0 +1,8 @@
+# Fixtures must stay byte-exact: revert tests compare bytes
+tests/fixtures/** -text
+*.bat text eol=crlf
+*.ps1 text eol=crlf
+*.iss text eol=crlf
+packaging/linux/*.sh text eol=lf
+packaging/*.sh text eol=lf
+*.desktop text eol=lf

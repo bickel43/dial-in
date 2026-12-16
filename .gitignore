@@ -1,0 +1,10 @@
+data/
+ui/node_modules/
+__pycache__/
+*.pyc
+# build output
+build/
+dist/
+.build-venv/
+packaging/version_info.txt
+.build-venv-linux/

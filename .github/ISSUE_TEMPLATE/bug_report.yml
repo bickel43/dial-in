@@ -1,0 +1,42 @@
+name: Bug report
+description: Something doesn't work the way it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. **Please leave out** API keys, printer addresses, usernames and file paths with your name in them.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Dial-in version
+      description: Shown at the bottom of Settings → Data and privacy
+      placeholder: "2.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: slicer
+    attributes:
+      label: Slicer
+      options: [OrcaSlicer, Bambu Studio, PrusaSlicer, SuperSlicer, UltiMaker Cura, Not slicer related]
+  - type: input
+    id: slicer_version
+    attributes:
+      label: Slicer version
+  - type: dropdown
+    id: server
+    attributes:
+      label: Print server
+      options: [Moonraker (Mainsail / Fluidd), OctoPrint, None, Not server related]
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Error text, screenshots (please crop out personal info), a minimal preset that shows the problem.

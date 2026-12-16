@@ -1,0 +1,247 @@
+{
+ "version": 2,
+ "name": "Demo Printer",
+ "inherits": "",
+ "metadata": {
+  "visible": true
+ },
+ "settings": {
+  "resolution": {
+   "type": "category",
+   "children": {
+    "layer_height": {
+     "type": "float",
+     "default_value": 0.2,
+     "settable_per_extruder": false
+    },
+    "layer_height_0": {
+     "type": "float",
+     "default_value": 0.2,
+     "settable_per_extruder": false
+    },
+    "line_width": {
+     "type": "float",
+     "default_value": 0.4,
+     "settable_per_extruder": true
+    }
+   }
+  },
+  "shell": {
+   "type": "category",
+   "children": {
+    "wall_line_count": {
+     "type": "int",
+     "default_value": 2,
+     "settable_per_extruder": true
+    },
+    "top_layers": {
+     "type": "int",
+     "default_value": 4,
+     "settable_per_extruder": true
+    },
+    "bottom_layers": {
+     "type": "int",
+     "default_value": 3,
+     "settable_per_extruder": true
+    },
+    "inset_direction": {
+     "type": "enum",
+     "default_value": "inside_out",
+     "settable_per_extruder": false
+    }
+   }
+  },
+  "infill": {
+   "type": "category",
+   "children": {
+    "infill_sparse_density": {
+     "type": "float",
+     "default_value": 15,
+     "settable_per_extruder": true
+    },
+    "infill_pattern": {
+     "type": "enum",
+     "default_value": "grid",
+     "settable_per_extruder": true
+    }
+   }
+  },
+  "material": {
+   "type": "category",
+   "children": {
+    "material_print_temperature": {
+     "type": "float",
+     "default_value": 200,
+     "settable_per_extruder": true
+    },
+    "material_print_temperature_layer_0": {
+     "type": "float",
+     "default_value": 205,
+     "settable_per_extruder": true,
+     "value": "=material_print_temperature + 5"
+    },
+    "material_bed_temperature": {
+     "type": "float",
+     "default_value": 60,
+     "settable_per_extruder": false
+    },
+    "material_flow": {
+     "type": "float",
+     "default_value": 100,
+     "settable_per_extruder": true
+    },
+    "retraction_enable": {
+     "type": "bool",
+     "default_value": true,
+     "settable_per_extruder": true
+    },
+    "retraction_amount": {
+     "type": "float",
+     "default_value": 5,
+     "settable_per_extruder": true
+    },
+    "retraction_speed": {
+     "type": "float",
+     "default_value": 45,
+     "settable_per_extruder": true
+    }
+   }
+  },
+  "speed": {
+   "type": "category",
+   "children": {
+    "speed_print": {
+     "type": "float",
+     "default_value": 50,
+     "settable_per_extruder": true
+    },
+    "speed_infill": {
+     "type": "float",
+     "default_value": 50,
+     "settable_per_extruder": true,
+     "value": "=speed_print"
+    },
+    "speed_wall": {
+     "type": "float",
+     "default_value": 25,
+     "settable_per_extruder": true,
+     "value": "=speed_print / 2"
+    },
+    "speed_wall_0": {
+     "type": "float",
+     "default_value": 25,
+     "settable_per_extruder": true,
+     "value": "=speed_wall"
+    },
+    "speed_wall_x": {
+     "type": "float",
+     "default_value": 25,
+     "settable_per_extruder": true,
+     "value": "=speed_wall"
+    },
+    "speed_topbottom": {
+     "type": "float",
+     "default_value": 25,
+     "settable_per_extruder": true,
+     "value": "=speed_print / 2"
+    },
+    "speed_travel": {
+     "type": "float",
+     "default_value": 150,
+     "settable_per_extruder": true
+    },
+    "speed_layer_0": {
+     "type": "float",
+     "default_value": 20,
+     "settable_per_extruder": true
+    },
+    "acceleration_enabled": {
+     "type": "bool",
+     "default_value": false,
+     "settable_per_extruder": false
+    },
+    "acceleration_print": {
+     "type": "float",
+     "default_value": 500,
+     "settable_per_extruder": true
+    },
+    "acceleration_travel": {
+     "type": "float",
+     "default_value": 1000,
+     "settable_per_extruder": true,
+     "value": "=acceleration_print"
+    }
+   }
+  },
+  "cooling": {
+   "type": "category",
+   "children": {
+    "cool_fan_enabled": {
+     "type": "bool",
+     "default_value": true,
+     "settable_per_extruder": true
+    },
+    "cool_fan_speed": {
+     "type": "float",
+     "default_value": 100,
+     "settable_per_extruder": true
+    }
+   }
+  },
+  "support": {
+   "type": "category",
+   "children": {
+    "support_enable": {
+     "type": "bool",
+     "default_value": false,
+     "settable_per_extruder": false
+    },
+    "adhesion_type": {
+     "type": "enum",
+     "default_value": "skirt",
+     "settable_per_extruder": false
+    }
+   }
+  },
+  "machine_settings": {
+   "type": "category",
+   "children": {
+    "machine_width": {
+     "type": "float",
+     "default_value": 220,
+     "settable_per_extruder": false
+    },
+    "machine_depth": {
+     "type": "float",
+     "default_value": 220,
+     "settable_per_extruder": false
+    },
+    "machine_height": {
+     "type": "float",
+     "default_value": 250,
+     "settable_per_extruder": false
+    },
+    "machine_nozzle_size": {
+     "type": "float",
+     "default_value": 0.4,
+     "settable_per_extruder": true
+    },
+    "machine_gcode_flavor": {
+     "type": "enum",
+     "default_value": "RepRap (Marlin/Sprinter)",
+     "settable_per_extruder": false
+    },
+    "machine_max_acceleration_x": {
+     "type": "float",
+     "default_value": 3000,
+     "settable_per_extruder": false
+    },
+    "machine_max_acceleration_y": {
+     "type": "float",
+     "default_value": 3000,
+     "settable_per_extruder": false
+    }
+   }
+  }
+ }
+}
