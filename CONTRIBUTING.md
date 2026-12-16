@@ -18,7 +18,7 @@ To change the interface, run `npm install` once in `ui/`, then `npm run build` a
 
 - **`dev`**: day-to-day work. Fork the repo, make your changes on a branch in your fork, and open a pull request against `dev`. A maintainer reviews and approves it.
 - **`beta`**: the next release, in testing. Published as pre-releases.
-- **`main`**: stable releases only.
+- **`main`**: stable releases only. Every merge into `main` publishes a new release automatically.
 
 These are the only branches in this repository; new branches can't be created here, so work in your fork.
 

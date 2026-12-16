@@ -1,4 +1,4 @@
-__version__ = "2.0.0"
+__version__ = "2.0.1"
 
 # GitHub repository ("owner/name") whose Releases this copy checks for updates.
 # Left empty in the source; release builds fill it in from the repository that built them

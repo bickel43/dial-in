@@ -153,11 +153,28 @@ Installed copies follow stable releases. With **Include beta versions** on (Sett
 
 A release is a tag (`v2.1.0`) plus a GitHub release page with the downloads. Every published release stays on the **Releases** page, so people can download any version. The README's download link always points at the newest stable one.
 
-Only admins can create release tags. Versions are set on `dev` and travel up like any other change.
+**Every merge into `main` publishes a release.** Merging is the approval, so there's no separate tagging or publishing step for stable versions. Versions are set on `dev` and travel up like any other change.
+
+### A stable release
+
+1. On `dev`, set `app/version.py` to the new version (`2.1.0`) and add a `## 2.1.0` entry at the top of `CHANGELOG.md`. Push.
+2. Open a pull request **dev → beta** and merge it. Then open **beta → main**.
+3. The **Release version** check on that pull request makes sure the version is new, stable (no `-beta`) and has a changelog entry. It must pass before the pull request can merge.
+4. Merge it. The **Release** workflow (Actions tab) then, in about 10 minutes:
+   - runs the tests on Windows and Linux;
+   - builds `Dial-in-Setup-<version>.exe`, `Dial-in-<version>-portable.zip` and `Dial-in-<version>-linux-x86_64.tar.gz`, set to check this repository for updates;
+   - writes `SHA256SUMS.txt`, which in-app updates need;
+   - tags the merge commit `v<version>` and **publishes** the release, with the changelog entry as its notes.
+
+   If either platform fails to build, nothing is tagged or released. Fix it on `dev` and promote again.
+
+Changes that shouldn't ship yet (docs, small fixes) can wait on `dev` or `beta` until the next release. If `main` ever gets a merge without a new version, the workflow skips the release and shows a warning.
 
 ### A beta (pre-release)
 
-1. On `dev`, set `app/version.py` to `2.1.0-beta.1` and add a `CHANGELOG.md` entry. Push.
+Betas are tagged by hand, and land as a draft to check before publishing.
+
+1. On `dev`, set `app/version.py` to `2.1.0-beta.1` and add a `## 2.1.0-beta.1` changelog entry. Push.
 2. Open a pull request **dev → beta** and merge it.
 3. Tag the merged commit on `beta` and push the tag:
 
@@ -167,37 +184,10 @@ Only admins can create release tags. Versions are set on `dev` and travel up lik
    git push origin v2.1.0-beta.1
    ```
 
-### A stable release
+4. The Release workflow builds everything and creates a **draft** pre-release. Check the files on **Releases**, then press **Publish release**.
 
-1. On `dev`, set `app/version.py` to `2.1.0` and finish the `CHANGELOG.md` entry. Push.
-2. Open a pull request **dev → beta**, merge it, then **beta → main**, and merge that.
-3. Tag the merged commit on `main` and push the tag:
+### After a release
 
-   ```sh
-   git fetch origin
-   git tag v2.1.0 origin/main
-   git push origin v2.1.0
-   ```
-
-### What happens next
-
-Pushing the tag starts the **Release** workflow (Actions tab). It takes about 10 minutes and:
-
-- checks that the tag matches `app/version.py`, and is on `main` (stable) or `beta` (beta);
-- runs the tests on Windows and Linux;
-- builds `Dial-in-Setup-<version>.exe`, `Dial-in-<version>-portable.zip` and `Dial-in-<version>-linux-x86_64.tar.gz`, set to check this repository for updates;
-- writes `SHA256SUMS.txt`, which in-app updates need;
-- creates a **draft** release with all four files, marked as a pre-release for beta tags.
-
-If the workflow doesn't start by itself, start it for the tag:
-
-```sh
-gh workflow run Release --ref v2.1.0
-```
-
-Then open **Releases**, check the draft (try the installer if you can), edit the notes if you like, and press **Publish release**. Once it's published:
-
-- people can download it;
-- installed copies offer it as an update: stable releases to everyone, betas only to people with **Include beta versions** on.
-
-Never delete or re-tag a published version. If something's wrong, release a new one (`2.1.1`).
+- Stable releases are offered as an update to everyone; betas only to people with **Include beta versions** on.
+- Never delete or re-tag a published version (GitHub blocks moving or deleting `v*` tags). If something's wrong, release a new one (`2.1.1`).
+- If a workflow didn't start, start it by hand: `gh workflow run Release --ref main` (or `--ref v2.1.0-beta.1`).
