@@ -24,6 +24,25 @@ These are the only branches in this repository; new branches can't be created he
 
 Details are in [docs/development.md](docs/development.md#branches).
 
+## Windows and Linux stay in step
+
+Every release ships for both Windows and Linux. If your change touches one platform, check whether it applies to the other, and make the matching change in the same pull request. If it really can't apply there, say why in the pull request.
+
+These are the places where the two differ:
+
+| Area | Windows | Linux |
+|---|---|---|
+| Slicer folders | `%APPDATA%\<Slicer>` | `~/.config`, `~/.local/share` and Flatpak folders (`app/slicers/base.py` and each adapter's `default_root`) |
+| Is the slicer running? | `tasklist` names such as `OrcaSlicer.exe` | `/proc` names such as `orca-slicer` (each adapter's `exe_names`) |
+| App window | Edge in app mode | First Chromium-based browser found, else a browser tab (`open_window` in `app/server.py`) |
+| Data folder | `%LOCALAPPDATA%\Dial-in` | `~/.local/share/dial-in` (`default_data_dir`) |
+| Install and uninstall | `packaging/installer.iss`, `packaging/build.ps1` | `packaging/build_linux.sh`, `packaging/linux/` |
+| Self-update | Runs the new installer silently (`app/updater.py`) | Unpacks and runs `install.sh` (`app/updater.py`) |
+| Release files | Installer and portable zip | Tarball (all built by `.github/workflows/release.yml`) |
+| Docs | Windows paths and steps | Linux paths and steps, on the same pages |
+
+For path or process changes, add a test for the Linux side too; the Linux-only tests in `tests/test_backend.py` show how. CI runs the tests on both platforms.
+
 ## Good first contributions
 
 - **Diagnosis topics and advice** in `ui/src/lib/kb.js`. Explain *why* in the suggestion text; people read it.
@@ -43,4 +62,5 @@ Details are in [docs/development.md](docs/development.md#branches).
 
 - Target **`dev`**. One topic per pull request, with a sentence on what changed and how you tested it.
 - `python tests/test_backend.py` must pass. CI runs it on Windows and Linux, and builds the interface.
+- Changes that apply to both Windows and Linux are made for both (see [Windows and Linux stay in step](#windows-and-linux-stay-in-step)).
 - Screenshots for visible changes, taken with `tests/demo.py` so no personal data shows.
