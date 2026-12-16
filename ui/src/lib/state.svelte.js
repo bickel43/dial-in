@@ -143,12 +143,17 @@ export async function pollLive(now = false) {
   liveTimer = setTimeout(pollLive, app.live?.connected ? (printing ? 2500 : 5000) : 15000);
 }
 
-// keep the server alive (it quits a while after the window closes) and track whether the slicer is open
-setInterval(async () => {
+// keep the server alive (it quits soon after the window closes) and track whether the slicer is open
+async function ping() {
   const r = await api(q('/api/ping', { printer: app.active }));
   if (r.ok && app.slicer && r.data.slicer_running !== undefined) app.slicer.running = r.data.slicer_running;
   app.offline = !r.ok;
-}, 6000);
+}
+setInterval(ping, 6000);
+// Browsers slow down timers in minimized and hidden windows, so check in as soon as the window is back
+document.addEventListener('visibilitychange', () => { if (!document.hidden) ping(); });
+// Tell the server the window is closing (or reloading). It quits shortly after, unless the page comes back.
+window.addEventListener('pagehide', () => { try { navigator.sendBeacon('/api/bye'); } catch { /* nothing to do */ } });
 
 // reload presets when the window regains focus, e.g. after editing them in the slicer
 let lastFocus = 0;

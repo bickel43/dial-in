@@ -61,6 +61,9 @@ class App:
         self.adapters = {}
         self.live_cache = {}
         self.last_ping = time.time()
+        self.closing = None        # when the window last said it was closing
+        self.window = None         # the browser process showing the window, if Dial-in started one
+        self.window_started = 0
         self.httpd = None
         self.relaunch_args = []
         self.updater = updater.Updater(self)
@@ -600,6 +603,39 @@ class App:
         except servers.ERRORS as e:
             raise ApiError(502, "server", detail=str(e))
 
+    # ------------------------------------------------------------------ window lifetime
+    # The server runs while its window is open and quits soon after it closes. Browsers slow
+    # down or pause timers in minimized and hidden windows, and nothing runs while the
+    # computer sleeps, so missing pings alone don't mean the window was closed.
+    BYE_GRACE = 20            # the window said it's closing; a reload pings again well within this
+    GONE_GRACE = 20           # the browser process showing the window has exited
+    HANDOFF = 15              # a launch that exits this quickly handed the window to another process
+    SILENT_LIMIT = 2 * 3600   # nothing to watch and no ping for this long
+
+    def seen(self, path):
+        """Any request shows the window is alive; anything but /api/bye cancels a pending close."""
+        self.last_ping = time.time()
+        if path != "/api/bye":
+            self.closing = None
+
+    def bye(self):
+        self.closing = time.time()
+        return {"ok": True}
+
+    def window_closed(self, now):
+        """True once the window is gone and the server should quit."""
+        if self.closing is not None and now - self.closing > self.BYE_GRACE:
+            return True
+        quiet = now - self.last_ping
+        if self.window is not None:
+            if self.window.poll() is None:
+                return False  # its browser is still running: the window may just be hidden or asleep
+            if now - self.window_started < self.HANDOFF:
+                self.window = None  # can't watch a browser we didn't keep; fall back to pings
+            else:
+                return quiet > self.GONE_GRACE
+        return quiet > self.SILENT_LIMIT
+
     def ping(self, pid=None):
         try:
             p = self.printer(pid)
@@ -677,8 +713,8 @@ def make_handler(app):
         def do_GET(self):
             if not self._local_only():
                 return self._send(403, {"error": "forbidden"})
-            app.last_ping = time.time()
             path = urllib.parse.urlparse(self.path).path
+            app.seen(path)
             q = self._q()
             pid = q.get("printer")
             routes = {
@@ -720,8 +756,8 @@ def make_handler(app):
         def do_POST(self):
             if not self._local_only():
                 return self._send(403, {"error": "forbidden"})
-            app.last_ping = time.time()
             path = urllib.parse.urlparse(self.path).path
+            app.seen(path)
             n = int(self.headers.get("Content-Length") or 0)
             raw = self.rfile.read(n) if n else b""
             if path == "/api/project":
@@ -732,6 +768,7 @@ def make_handler(app):
                 return self._send(400, {"error": "bad_json"})
             pid = body.get("printer") or self._q().get("printer")
             routes = {
+                "/api/bye": lambda: app.bye(),
                 "/api/prefs": lambda: app.set_prefs(body),
                 "/api/slicers/root": lambda: app.set_slicer_root(body),
                 "/api/update/prefs": lambda: app.update_call("prefs", body),
@@ -797,19 +834,20 @@ def find_app_browser():
 
 
 def open_window(url, data_dir):
+    """Opens the Dial-in window. Returns the browser process when Dial-in started one, else None."""
     browser = find_app_browser()
     if browser:
         profile = os.path.join(data_dir, "window-profile")
         try:
-            subprocess.Popen([browser, "--app=" + url, "--user-data-dir=" + profile, "--window-size=1480,940",
+            return subprocess.Popen([browser, "--app=" + url, "--user-data-dir=" + profile, "--window-size=1480,940",
                               "--no-first-run", "--no-default-browser-check", "--disable-features=Translate",
                               "--class=Dial-in"],
                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=os.name != "nt")
-            return
         except OSError:
             pass
     webbrowser.open(url)
+    return None
 
 
 def existing_instance(data_dir):
@@ -875,13 +913,18 @@ def main():
         if sys.stdout:  # the installed build has no console
             print(url, flush=True)
     else:
-        open_window(url, args.data_dir)
+        app.window, app.window_started = open_window(url, args.data_dir), time.time()
 
         def watchdog():
-            # The window pings every few seconds; quit a while after it closes.
+            # Quit soon after the window closes (see App.window_closed).
+            last = time.time()
             while True:
                 time.sleep(5)
-                if time.time() - app.last_ping > 45:
+                now = time.time()
+                if now - last > 30:  # the computer was asleep: give the window time to wake up and ping
+                    app.last_ping = now
+                last = now
+                if app.window_closed(now):
                     httpd.shutdown()
                     return
         app.last_ping = time.time() + 60
