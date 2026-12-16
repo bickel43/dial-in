@@ -40,3 +40,16 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
+
+  # Every merge into main publishes a release (release.yml), so a pull request into
+  # main must carry a new stable version and its CHANGELOG.md entry.
+  release-version:
+    name: Release version
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # all history and tags
+      - name: New version, not released yet, with a changelog entry
+        run: python3 packaging/check_release_version.py --base origin/main --stable
