@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.1
+
+No changes to the app itself. This release is about how Dial-in is built and released.
+
+- **Releases are automatic:** every merge into `main` builds the Windows installer, the Windows portable zip and the Linux tarball, and publishes them as a release with checksums. If either platform fails to build, nothing is released.
+- **Release notes** come from this changelog.
+- **For contributors:** a rule and checklist for keeping Windows and Linux in step (`CONTRIBUTING.md`), a matching pull request checkbox, and `CLAUDE.md` with the project's rules for AI coding assistants.
+
 ## 2.0.0
 
 The first public release.

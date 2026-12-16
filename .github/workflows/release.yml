@@ -1,17 +1,25 @@
 name: Release
 
-# Push a tag matching app/version.py. This builds the Windows installer, the Windows
-# portable zip and the Linux tarball, and attaches them to a draft release.
-#   v2.1.0         stable  -> must be on main;  published as a normal release
-#   v2.1.0-beta.1  beta    -> must be on beta;  published as a pre-release
-# Review the draft, then publish it. Installed copies pick it up from there.
+# Builds the Windows installer, the Windows portable zip and the Linux tarball.
+#
+#   Merge into main    -> tags vX.Y.Z (from app/version.py) and PUBLISHES the release.
+#                         Pull requests into main must bump the version (see ci.yml), so
+#                         every merge into main is a new release.
+#   Tag vX.Y.Z-beta.N  -> on beta, pushed by a maintainer: a draft pre-release to review
+#                         and publish by hand.
+#   Run workflow       -> on any other branch: builds the files (Actions artifacts) only.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
   check:
@@ -19,27 +27,46 @@ jobs:
     outputs:
       version: ${{ steps.v.outputs.version }}
       prerelease: ${{ steps.v.outputs.prerelease }}
+      tag: ${{ steps.plan.outputs.tag }}
+      build: ${{ steps.plan.outputs.build }}
+      release: ${{ steps.plan.outputs.release }}
+      publish: ${{ steps.plan.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          fetch-depth: 0   # all history and tags
       - id: v
         run: |
           v=$(python3 packaging/version_info.py)
           echo "version=$v" >> "$GITHUB_OUTPUT"
           case "$v" in *-*) echo "prerelease=true" ;; *) echo "prerelease=false" ;; esac >> "$GITHUB_OUTPUT"
-      - name: Tag matches app/version.py
-        if: startsWith(github.ref, 'refs/tags/')
+      - id: plan
+        env:
+          VERSION: ${{ steps.v.outputs.version }}
+          PRERELEASE: ${{ steps.v.outputs.prerelease }}
         run: |
-          [ "v${{ steps.v.outputs.version }}" = "${{ github.ref_name }}" ] || { echo "Tag ${{ github.ref_name }} doesn't match app/version.py (${{ steps.v.outputs.version }})"; exit 1; }
-      - name: Tag is on the right branch
-        if: startsWith(github.ref, 'refs/tags/')
-        run: |
-          if [ "${{ steps.v.outputs.prerelease }}" = "true" ]; then want=beta; else want=main; fi
-          git merge-base --is-ancestor "$GITHUB_SHA" "origin/$want" || { echo "${{ github.ref_name }} must be tagged on $want"; exit 1; }
+          ref="${{ github.ref }}"; name="${{ github.ref_name }}"
+          tag=""; build=true; release=false; publish=false
+          case "$ref" in
+            refs/tags/*)
+              [ "v$VERSION" = "$name" ] || { echo "::error::Tag $name doesn't match app/version.py ($VERSION)"; exit 1; }
+              if [ "$PRERELEASE" = "true" ]; then want=beta; else want=main; fi
+              git merge-base --is-ancestor "$GITHUB_SHA" "origin/$want" || { echo "::error::$name must be tagged on $want"; exit 1; }
+              tag="$name"; release=true ;;
+            refs/heads/main)
+              if git rev-parse -q --verify "refs/tags/v$VERSION" > /dev/null; then
+                echo "::warning::v$VERSION is already released, so this merge into main made no new release. Bump app/version.py next time."
+                build=false
+              else
+                python3 packaging/check_release_version.py --stable || { echo "::error::main has a version that can't be released"; exit 1; }
+                tag="v$VERSION"; release=true; publish=true
+              fi ;;
+          esac
+          printf 'tag=%s\nbuild=%s\nrelease=%s\npublish=%s\n' "$tag" "$build" "$release" "$publish" | tee -a "$GITHUB_OUTPUT"
 
   windows:
     needs: check
+    if: needs.check.outputs.build == 'true'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -68,6 +95,7 @@ jobs:
 
   linux:
     needs: check
+    if: needs.check.outputs.build == 'true'
     # The oldest supported runner, so the build runs on older distros too (glibc 2.35+)
     runs-on: ubuntu-22.04
     steps:
@@ -91,12 +119,22 @@ jobs:
           path: dist/*.tar.gz
 
   release:
+    # Windows and Linux must both build, or nothing is released.
     needs: [check, windows, linux]
-    if: startsWith(github.ref, 'refs/tags/')
+    if: needs.check.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: write   # creates the tag and the release
     steps:
+      - uses: actions/checkout@v4
+      - name: Release notes from CHANGELOG.md
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          awk -v v="$VERSION" '
+            /^## / { if (on) exit; h=$2; sub(/^v/, "", h); on = (h == v); next }
+            on' CHANGELOG.md > notes.md
+          cat notes.md
       - uses: actions/download-artifact@v4
         with:
           path: out
@@ -106,8 +144,11 @@ jobs:
         run: sha256sum * | tee SHA256SUMS.txt
       - uses: softprops/action-gh-release@v2
         with:
-          draft: true
-          prerelease: ${{ needs.check.outputs.prerelease == 'true' }}
+          tag_name: ${{ needs.check.outputs.tag }}
+          target_commitish: ${{ github.sha }}
           name: Dial-in ${{ needs.check.outputs.version }}
+          body_path: notes.md
           generate_release_notes: true
+          draft: ${{ needs.check.outputs.publish != 'true' }}
+          prerelease: ${{ needs.check.outputs.prerelease == 'true' }}
           files: out/*
