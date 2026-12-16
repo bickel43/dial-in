@@ -151,15 +151,53 @@ Installed copies follow stable releases. With **Include beta versions** on (Sett
 
 ## Releasing
 
-1. On `beta`, set `app/version.py` to the version (for example `2.1.0-beta.1`) and update `CHANGELOG.md`.
-2. Tag the release on its branch and push the tag:
-   - beta: `git tag v2.1.0-beta.1` on `beta`;
-   - stable: merge `beta` into `main`, set the version to `2.1.0`, then `git tag v2.1.0` on `main`.
+A release is a tag (`v2.1.0`) plus a GitHub release page with the downloads. Every published release stays on the **Releases** page, so people can download any version. The README's download link always points at the newest stable one.
 
-   Then `git push origin <tag>`.
-3. The **Release** workflow:
-   - checks that the tag matches `app/version.py`, and is on `main` (stable) or `beta` (pre-release);
-   - runs the tests;
-   - builds the Windows installer, the Windows portable zip and the Linux tarball;
-   - attaches them to a draft GitHub release with SHA-256 checksums, marked as a pre-release for beta tags.
-4. Review the draft and publish it.
+Only admins can create release tags. Versions are set on `dev` and travel up like any other change.
+
+### A beta (pre-release)
+
+1. On `dev`, set `app/version.py` to `2.1.0-beta.1` and add a `CHANGELOG.md` entry. Push.
+2. Open a pull request **dev → beta** and merge it.
+3. Tag the merged commit on `beta` and push the tag:
+
+   ```sh
+   git fetch origin
+   git tag v2.1.0-beta.1 origin/beta
+   git push origin v2.1.0-beta.1
+   ```
+
+### A stable release
+
+1. On `dev`, set `app/version.py` to `2.1.0` and finish the `CHANGELOG.md` entry. Push.
+2. Open a pull request **dev → beta**, merge it, then **beta → main**, and merge that.
+3. Tag the merged commit on `main` and push the tag:
+
+   ```sh
+   git fetch origin
+   git tag v2.1.0 origin/main
+   git push origin v2.1.0
+   ```
+
+### What happens next
+
+Pushing the tag starts the **Release** workflow (Actions tab). It takes about 10 minutes and:
+
+- checks that the tag matches `app/version.py`, and is on `main` (stable) or `beta` (beta);
+- runs the tests on Windows and Linux;
+- builds `Dial-in-Setup-<version>.exe`, `Dial-in-<version>-portable.zip` and `Dial-in-<version>-linux-x86_64.tar.gz`, set to check this repository for updates;
+- writes `SHA256SUMS.txt`, which in-app updates need;
+- creates a **draft** release with all four files, marked as a pre-release for beta tags.
+
+If the workflow doesn't start by itself, start it for the tag:
+
+```sh
+gh workflow run Release --ref v2.1.0
+```
+
+Then open **Releases**, check the draft (try the installer if you can), edit the notes if you like, and press **Publish release**. Once it's published:
+
+- people can download it;
+- installed copies offer it as an update: stable releases to everyone, betas only to people with **Include beta versions** on.
+
+Never delete or re-tag a published version. If something's wrong, release a new one (`2.1.1`).
