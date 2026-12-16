@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.2
+
+- **Fixed: "Lost the connection to the Dial-in server" after Dial-in sat idle.** Browsers slow down timers in minimized and hidden windows (and everything pauses while the computer sleeps), so the window's check-ins came too rarely and the background server stopped itself. The server now stays running for as long as Dial-in's window is open, however long it's hidden. It stops when the window says it's closing, or when the browser showing it exits. The window also checks in as soon as it's shown again. Windows and Linux.
+
 ## 2.0.1
 
 No changes to the app itself. This release is about how Dial-in is built and released.

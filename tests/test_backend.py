@@ -332,6 +332,47 @@ check("no repo, no checks", not app.updater.check()["enabled"])
 del os.environ["DIALIN_UPDATE_API"]
 gh.shutdown()
 
+# window lifetime: a hidden, throttled or sleeping window keeps the server; closing it stops it
+class FakeBrowser:
+    def __init__(self, code=None):
+        self.code = code
+
+    def poll(self):
+        return self.code
+
+
+wl = server.App(os.path.join(TMP, "wl"), test=True)
+now = time.time()
+wl.window, wl.window_started, wl.last_ping = FakeBrowser(), now - 600, now - 5 * 3600
+check("window hidden for hours, its browser still running: server stays", not wl.window_closed(now))
+wl.window.code = 0
+check("window's browser exited: server quits", wl.window_closed(now))
+wl.last_ping = now - 5
+check("browser exited but a page pinged just now: waits", not wl.window_closed(now))
+wl.window, wl.window_started, wl.last_ping = FakeBrowser(0), now - 3, now - 600
+check("launch handed the window to another browser: falls back to pings", not wl.window_closed(now) and wl.window is None)
+check("nothing to watch: ten quiet minutes is not enough", not wl.window_closed(now))
+wl.last_ping = now - 3 * 3600
+check("nothing to watch: hours of silence quits", wl.window_closed(now))
+wl.window, wl.last_ping = FakeBrowser(), now - 30
+wl.closing = now - 25
+check("window said it's closing and went quiet: quits", wl.window_closed(now))
+wl.closing = now - 10
+check("...but not before the grace period", not wl.window_closed(now))
+wl.closing = now - 25
+wl.seen("/api/bootstrap")
+check("page reloaded after saying it's closing: stays", wl.closing is None and not wl.window_closed(now))
+srv = ThreadingHTTPServer(("127.0.0.1", 0), server.make_handler(wl))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+import urllib.request  # noqa: E402
+base = "http://127.0.0.1:%d" % srv.server_address[1]
+urllib.request.urlopen(urllib.request.Request(base + "/api/bye", data=b"", method="POST",
+                                              headers={"Origin": base}), timeout=5).read()
+check("/api/bye marks the window as closing", wl.closing is not None and wl.window_closed(time.time() + 60))
+urllib.request.urlopen(base + "/api/ping", timeout=5).read()
+check("a ping after /api/bye cancels it", not wl.window_closed(time.time() + 60))
+srv.shutdown()
+
 # data folder: never inside the install, env var wins
 os.environ["DIALIN_DATA_DIR"] = os.path.join(TMP, "envdata")
 check("DIALIN_DATA_DIR is honoured", server.default_data_dir() == os.environ["DIALIN_DATA_DIR"])
