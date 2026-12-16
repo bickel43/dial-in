@@ -16,9 +16,11 @@ To change the interface, run `npm install` once in `ui/`, then `npm run build` a
 
 ## Branches
 
-- **`dev`**: day-to-day work. Branch from it as `feature/<name>` or `fix/<name>`, and open your pull request against `dev`.
+- **`dev`**: day-to-day work. Fork the repo, make your changes on a branch in your fork, and open a pull request against `dev`. A maintainer reviews and approves it.
 - **`beta`**: the next release, in testing. Published as pre-releases.
 - **`main`**: stable releases only.
+
+These are the only branches in this repository; new branches can't be created here, so work in your fork.
 
 Details are in [docs/development.md](docs/development.md#branches).
 

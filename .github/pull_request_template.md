@@ -1,4 +1,4 @@
-<!-- Pull requests go to the dev branch. beta and main only take merges from the branch before them. -->
+<!-- Open this from a branch in your fork, against dev. beta and main only take pull requests from the branch before them (dev -> beta -> main). -->
 
 **What changed and why**
 

@@ -131,9 +131,21 @@ DIALIN_UPDATE_REPO=owner/name python app/server.py
 | `beta` | The next release, being tested. `dev` merges into it when a feature set is ready. | Pre-release: `v2.1.0-beta.1` |
 | `dev` | Day-to-day work. **Pull requests go here.** | None |
 
-Fixes flow one way: `dev` → `beta` → `main`. An urgent fix for a stable release can branch from `main` as `hotfix/<name>`, merge back into `main`, and then into `beta` and `dev`.
+These are the only three branches, and GitHub refuses to create any other. Changes flow one way: `dev` → `beta` → `main`. An urgent fix goes through the same path quickly: fix it on `dev`, then open pull requests to `beta` and `main`.
 
-Feature branches are named `feature/<name>` or `fix/<name>` and branch from `dev`.
+Who can change what:
+
+| | `dev` | `beta` | `main` |
+|---|---|---|---|
+| Maintainers (write access) | Push directly | Pull request from `dev` | Pull request from `beta` |
+| Everyone else | Pull request from a fork, approved by a code owner | No | No |
+
+- Nobody can force-push or delete these branches.
+- Pull requests into `beta` and `main` need a code owner's approval. A repository admin can merge without a second reviewer.
+- Only admins can create release tags (`v*`).
+- CI from outside contributors' pull requests runs only after a maintainer approves it.
+
+Contributors work on branches in **their own fork**, named however they like.
 
 Installed copies follow stable releases. With **Include beta versions** on (Settings → Updates), they also get pre-releases from `beta`.
 
