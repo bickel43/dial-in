@@ -27,15 +27,26 @@ Dial-in tries the address as given first, then port 7125, Moonraker's own port.
 | Area | Reads | Changes (only when idle) |
 |---|---|---|
 | Overview | Status, temperatures, progress, time left, layer, fan, bed mesh, recent prints | Nothing |
-| Diagnose | klippy.log errors and config warnings | Nothing |
+| Diagnose | klippy.log errors and config warnings; Z offset, bed mesh and unsaved calibration | Nothing |
 | Firmware | Klipper, Moonraker, web UI and OS update status; MCU details; every config file | Updates, Klipper and firmware restarts, saving config files |
 | Display | The current `display_custom.cfg`, live values for preview | Deploying a new `display_custom.cfg` |
 
 See [Safety](safety.md) for the rules around those changes.
 
+### Z offset and first layer
+
+A Z offset on its own can't be judged right or wrong, because it depends on how your probe is mounted. What matters is whether it changed. So:
+
+1. When a print's first layer comes out well, press **First layer is good** on the Overview, during or right after the print.
+2. From then on, Dial-in warns you if the nozzle ends up 0.03 mm or more farther from or closer to the bed than that.
+
+Changed the build plate, nozzle or probe? Get a good first layer again and press the button again.
+
+Under **Diagnose → First layer not sticking**, say what the lines look like. Round lines with gaps mean the nozzle is too high; rough or scraped lines mean it's too low. Dial-in suggests a step of at most 0.05 mm and the command for it. You run it yourself: Dial-in never moves the printer.
+
 ## OctoPrint
 
-Dial-in reads status, the current job, version and print history. It's **read only**: Dial-in never sends G-code or changes anything through OctoPrint.
+Dial-in reads status, the current job, version and print history. It's **read only**: Dial-in never sends G-code or changes anything through OctoPrint. That also means it can't read the Z offset, which OctoPrint doesn't report; the first-layer advice still works.
 
 OctoPrint needs an API key. In OctoPrint, open **Settings → Application Keys**, or use the global key under **Settings → API**.
 

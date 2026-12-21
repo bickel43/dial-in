@@ -121,6 +121,7 @@ class Moonraker:
             "heaters": heaters, "fan": st.get("fan", {}).get("speed"),
             "position": st.get("toolhead", {}).get("position"), "homed": st.get("toolhead", {}).get("homed_axes"),
             "speed_factor": st.get("gcode_move", {}).get("speed_factor"),
+            "z_offset": _z(st.get("gcode_move", {}).get("homing_origin")),
             "mesh": {"profile": st.get("bed_mesh", {}).get("profile_name"),
                      "range": _mesh_range(st.get("bed_mesh", {}).get("probed_matrix"))},
             "mcu": {"version": st.get("mcu", {}).get("mcu_version"),
@@ -160,6 +161,44 @@ class Moonraker:
                 "pressure_advance": settings.get("extruder", {}).get("pressure_advance"),
                 "input_shaper": settings.get("input_shaper"), "bed_mesh": "bed_mesh" in settings,
                 "warnings": s.get("warnings", [])}
+
+    def first_layer(self):
+        """What decides the nozzle's height on the first layer. Read-only.
+
+        saved: the Z offset in printer.cfg, from the probe or the Z endstop. A bigger number puts
+               the nozzle closer to the bed.
+        live:  the offset set since Klipper started (Mainsail's Z-offset buttons, SET_GCODE_OFFSET).
+               A bigger number puts the nozzle farther from the bed.
+        """
+        st = self.get("/printer/objects/query?gcode_move&bed_mesh&toolhead&print_stats"
+                      "&configfile=settings,save_config_pending,save_config_pending_items")["status"]
+        cf = st.get("configfile") or {}
+        settings = cf.get("settings") or {}
+        section = next((k for k in ("bltouch", "smart_effector", "probe") if k in settings), None)
+        probe = settings.get(section) or {}
+        stepper = settings.get("stepper_z") or {}
+        virtual = "virtual_endstop" in str(stepper.get("endstop_pin") or "")
+        source, saved = None, None
+        if virtual and section:
+            source, saved = "probe", _num(probe.get("z_offset"))
+        elif stepper and not virtual:
+            source, section, saved = "endstop", "stepper_z", _num(stepper.get("position_endstop"))
+        mesh = st.get("bed_mesh") or {}
+        matrix = mesh.get("probed_matrix")
+        at_home = None
+        home = (settings.get("safe_z_home") or {}).get("home_xy_position")
+        if source == "probe" and isinstance(home, (list, tuple)) and len(home) == 2:
+            at_home = _mesh_at(mesh, _num(home[0], 0) + _num(probe.get("x_offset"), 0),
+                               _num(home[1], 0) + _num(probe.get("y_offset"), 0))
+        return {"supported": True, "source": source, "section": section, "saved": saved,
+                "live": _z((st.get("gcode_move") or {}).get("homing_origin")),
+                "pending": bool(cf.get("save_config_pending")),
+                "pending_items": sorted(cf.get("save_config_pending_items") or {}),
+                "homed": "z" in str((st.get("toolhead") or {}).get("homed_axes") or ""),
+                "state": (st.get("print_stats") or {}).get("state"),
+                "mesh": {"configured": "bed_mesh" in settings, "loaded": _mesh_range(matrix) is not None,
+                         "profile": mesh.get("profile_name") or None, "range": _mesh_range(matrix),
+                         "at_home": at_home}}
 
     def updates(self):
         r = self.get("/machine/update/status?refresh=false")
@@ -328,6 +367,38 @@ def connect(url, api_key=None):
             except MoonrakerError:
                 pass
         raise e
+
+
+def _num(v, default=None):
+    try:
+        return float(v)
+    except (TypeError, ValueError):
+        return default
+
+
+def _z(origin):
+    try:
+        return round(float(origin[2]), 4)
+    except (TypeError, ValueError, IndexError):
+        return None
+
+
+def _mesh_at(mesh, x, y):
+    """The mesh's height at a point (straight-line interpolation), or None outside the mesh."""
+    try:
+        m = mesh["probed_matrix"]
+        (x0, y0), (x1, y1) = mesh["mesh_min"], mesh["mesh_max"]
+        rows, cols = len(m), len(m[0])
+        if rows < 2 or cols < 2 or not (x0 <= x <= x1 and y0 <= y <= y1):
+            return None
+        fx, fy = (x - x0) / (x1 - x0) * (cols - 1), (y - y0) / (y1 - y0) * (rows - 1)
+        c, r = min(int(fx), cols - 2), min(int(fy), rows - 2)
+        fx, fy = fx - c, fy - r
+        low = m[r][c] * (1 - fx) + m[r][c + 1] * fx
+        high = m[r + 1][c] * (1 - fx) + m[r + 1][c + 1] * fx
+        return round(low * (1 - fy) + high * fy, 4)
+    except (KeyError, TypeError, ValueError, IndexError, ZeroDivisionError):
+        return None
 
 
 def _mesh_range(matrix):

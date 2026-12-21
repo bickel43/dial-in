@@ -1,6 +1,7 @@
 <script>
   import { app, go, env, planAdd, planRemove, planHas, planGet, pendingCheckpoints, toast } from '../lib/state.svelte.js';
   import { TOPICS, recommendations, topicNotes, makeCtx, display, srcLabel, meta, parse, fmtNum, available } from '../lib/engine.js';
+  import NozzleHeight from '../components/NozzleHeight.svelte';
   import CheckpointBanner from '../components/CheckpointBanner.svelte';
   import { ArrowLeft, Lightbulb, Wrench, FlaskConical, Plus, TrendingUp, TrendingDown, History as HistIcon } from '@lucide/svelte';
 
@@ -60,11 +61,15 @@
         <div class="q">
           <span class="ql">{qq.label}</span>
           <div class="seg" role="group" aria-label={qq.label}>
-            {#each qq.options as [oid, l]}<button aria-pressed={c?.a(qq.id) === oid} onclick={() => answer(qq.id, oid)}>{l}</button>{/each}
+            {#each qq.options as [oid, l]}<button aria-pressed={(app.answers[t.id]?.[qq.id] ?? qq.def) === oid} onclick={() => answer(qq.id, oid)}>{l}</button>{/each}
           </div>
         </div>
       {/each}
     </div>
+  {/if}
+
+  {#if t.nozzleHeight}
+    <div style="margin-top:14px"><NozzleHeight lines={t.nozzleHeight === true ? app.answers[t.id]?.lines || 'unsure' : t.nozzleHeight} sev={{ slight: 0.5, moderate: 1, severe: 1.6 }[app.answers[t.id]?.sev] || 1} /></div>
   {/if}
 
   {#if !ready}

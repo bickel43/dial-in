@@ -188,6 +188,7 @@ const FILAMENT_OVERRIDES = {
   retract_restart_extra: 'filament_retract_restart_extra', retract_when_changing_layer: 'filament_retract_when_changing_layer',
 };
 
+const LINES = { id: 'lines', label: 'First-layer lines look', options: [['unsure', 'Not sure'], ['high', 'Round, with gaps'], ['good', 'Flat and joined'], ['low', 'Rough or scraped']], def: 'unsure' };
 const SEVERITY = { id: 'sev', label: 'How bad?', options: [['slight', 'Slight'], ['moderate', 'Noticeable'], ['severe', 'Severe']], def: 'moderate' };
 
 // Action fields: k (key or ctx=>key), op ('mul' | 'add' | 'set'), v, min, max, why,
@@ -429,7 +430,8 @@ const TOPICS = [
     id: 'first_layer_adhesion', kind: 'problem', group: 'First layer', title: 'First layer not sticking',
     summary: 'Lines peel up, corners lift early, or the print lets go.',
     look: 'First-layer lines are round and don\'t squish, drag around with the nozzle, or lift at corners.',
-    questions: [SEVERITY],
+    nozzleHeight: true,
+    questions: [LINES, SEVERITY],
     actions: [
       { k: 'initial_layer_speed', op: 'mul', v: 0.8, min: 12, why: 'Slower first layer lays down and grips better.' },
       { k: 'initial_layer_infill_speed', op: 'mul', v: 0.8, min: 15, why: 'Same for first-layer infill.' },
@@ -439,13 +441,14 @@ const TOPICS = [
       { k: 'initial_layer_acceleration', op: 'mul', v: 0.8, min: 300, when: c => c.n('initial_layer_acceleration') > 500, why: 'Gentler moves on the first layer.' },
       { k: 'brim_type', op: 'set', v: 'auto_brim', scale: false, when: c => c.s('brim_type') === 'no_brim', why: 'A brim gives small or pointy parts something to hold on with.' },
     ],
-    mech: ['Z offset is the #1 cause: the first layer should be slightly flattened, with no gaps and no ridges.', 'Clean the bed with dish soap and hot water (PEI), then don\'t touch it. IPA between prints.', 'Re-level / re-mesh the bed (BED_MESH_CALIBRATE on Klipper).'],
+    mech: ['Z offset is the #1 cause: the first layer should be slightly flattened, with no gaps and no ridges. See Nozzle height above.', 'Clean the bed with dish soap and hot water (PEI), then don\'t touch it. IPA between prints.', 'Re-level / re-mesh the bed (BED_MESH_CALIBRATE on Klipper).'],
     calib: ['Print a single-layer first layer test and adjust Z offset live.'],
   },
   {
     id: 'elephant_foot', kind: 'problem', group: 'First layer', title: "Elephant's foot",
     summary: 'The bottom few layers flare out wider than the rest.',
     look: 'A lip around the base of the part; it may not fit flush against other parts.',
+    nozzleHeight: 'low',
     questions: [SEVERITY],
     actions: [
       { k: 'elefant_foot_compensation', op: 'add', v: 0.05, max: 0.35, why: 'Shrinks the first layer slightly to cancel the squish.' },
@@ -696,7 +699,8 @@ const TOPICS = [
     id: 'g_first_layer', kind: 'feature', group: 'Dial in', title: 'First layer',
     summary: 'Speed, temps and widths for a reliable first layer.',
     keys: ['initial_layer_print_height', 'initial_layer_line_width', 'initial_layer_speed', 'initial_layer_infill_speed', 'initial_layer_acceleration', 'nozzle_temperature_initial_layer', 'elefant_foot_compensation', 'close_fan_the_first_x_layers', 'brim_type'],
-    questions: [{ id: 'goal', label: 'Goal', options: [['reliable', 'More reliable'], ['faster', 'Faster first layer']], def: 'reliable' }],
+    nozzleHeight: true,
+    questions: [LINES, { id: 'goal', label: 'Goal', options: [['reliable', 'More reliable'], ['faster', 'Faster first layer']], def: 'reliable' }],
     actions: [
       { k: 'initial_layer_speed', op: 'set', v: 20, scale: false, when: c => c.a('goal') === 'reliable' && c.n('initial_layer_speed') > 25, why: 'Slow first-layer walls.' },
       { k: 'initial_layer_line_width', op: 'set', v: c => +(c.n('nozzle_diameter') * 1.25).toFixed(2), scale: false, when: c => c.a('goal') === 'reliable' && c.lw('initial_layer_line_width') < c.n('nozzle_diameter') * 1.15, why: 'Wider lines grip better.' },

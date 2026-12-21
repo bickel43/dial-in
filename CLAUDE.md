@@ -12,7 +12,7 @@ Read `docs/development.md` for how it's built, and `CONTRIBUTING.md` for the rul
 - `tests/test_backend.py`: all backend tests. `tests/demo.py`: the whole app with a pretend printer. `tests/fixtures/`: made-up slicer profiles.
 
 ## Commands
-- Tests (must end with `0 failures`): `python tests/test_backend.py`
+- Tests (must end with `0 failures`): `python tests/test_backend.py` and `node tests/test_firstlayer.mjs`
 - Run from source: `python app/server.py` (add `--no-window --port 8777` to serve without opening a window)
 - Demo with a fake printer: `python tests/demo.py`
 - Rebuild the interface after any `ui/` change: `cd ui && npm ci && npm run build`

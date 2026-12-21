@@ -2,6 +2,7 @@
 //   { config, sources, key_types, native, slicerId, slicerName, checkpoints, extruder, firmware, facts }
 // Keys are canonical (OrcaSlicer names); each slicer adapter maps them to its own.
 import { SETTINGS, FILAMENT_OVERRIDES, TOPICS, HEALTH } from './kb.js';
+import { printerFindings, signed } from './firstlayer.js';
 
 export { SETTINGS, TOPICS };
 export const PTYPE = { p: 'process', f: 'filament', m: 'machine' };
@@ -221,5 +222,13 @@ export function health(env) {
   if (facts.max_velocity && available(env, 'travel_speed') && (parse(env.config.travel_speed).num ?? 0) > facts.max_velocity) {
     out.unshift({ level: 'warn', title: 'Travel speed above the printer limit', detail: `Travel speed ${first(env.config.travel_speed)} mm/s is above Klipper's max_velocity (${facts.max_velocity}).`, fix: [{ k: 'travel_speed', v: facts.max_velocity }], topic: 'g_speed', source: 'printer' });
   }
-  return out.sort((a, b) => (a.level === 'warn' ? 0 : 1) - (b.level === 'warn' ? 0 : 1));
+  const extraZ = parse(env.config.z_offset).num;
+  if (extraZ) out.push({ level: 'info', title: 'The slicer adds its own Z offset', detail: `The printer preset's Z offset is ${signed(extraZ)} mm, on top of the one saved on the printer. It's easier to keep track of in one place: set it to 0 here and tune it on the printer.`, topic: 'g_first_layer' });
+  return byLevel(out);
+}
+const byLevel = list => list.sort((a, b) => (a.level === 'warn' ? 0 : 1) - (b.level === 'warn' ? 0 : 1));
+
+// Slicer checks plus the printer's own: Z offset and bed mesh, which no slicer can see
+export function findings(env, slicerFound) {
+  return byLevel([...printerFindings(env.firstLayer, env.firstLayerGood), ...(slicerFound ? health(env) : [])]);
 }

@@ -1,6 +1,6 @@
 <script>
   import { app, go, printer, switchPrinter, pendingCheckpoints, env, hasServer } from '../lib/state.svelte.js';
-  import { health } from '../lib/engine.js';
+  import { findings as allFindings } from '../lib/engine.js';
   import { Gauge, Stethoscope, SlidersHorizontal, Cpu, MonitorSmartphone, History, Settings, Search, ChevronsUpDown, Plus, Check, ListChecks, ArrowUpCircle } from '@lucide/svelte';
   import StateDot from './StateDot.svelte';
 
@@ -9,7 +9,7 @@
   const st = $derived(live?.status);
   let switcher = $state(false);
 
-  const findings = $derived(app.slicer?.found ? health(env()).filter(f => f.level === 'warn').length : 0);
+  const findings = $derived(allFindings(env(), !!app.slicer?.found).filter(f => f.level === 'warn').length);
   const pend = $derived(pendingCheckpoints().length);
 
   const nav = $derived([

@@ -17,7 +17,7 @@
       <div class="li f">
         <span class="badge {f.level}">{f.level === 'warn' ? 'Check' : 'Note'}</span>
         <div class="grow">
-          <div class="t">{f.title}{#if f.source === 'printer'}<span class="badge info src">vs printer</span>{/if}</div>
+          <div class="t">{f.title}{#if f.source === 'printer'}<span class="badge info src">vs printer</span>{:else if f.source === 'z'}<span class="badge info src">on the printer</span>{/if}</div>
           <div class="d">{f.detail}</div>
           {#if f.fix || f.topic}
             <div class="row" style="margin-top:8px">

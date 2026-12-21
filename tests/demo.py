@@ -41,9 +41,13 @@ pressure_advance: 0.04
 [heater_bed]
 max_temp: 110
 
+[stepper_z]
+endstop_pin: probe:z_virtual_endstop
+
 [bltouch]
 sensor_pin: ^PB1
 control_pin: PB0
+z_offset: 1.850
 
 [bed_mesh]
 mesh_min: 15, 15
@@ -77,13 +81,14 @@ class FakePrinter:
             "heater_bed": {"temperature": 59.9 + math.sin(t / 5) * 0.2 if printing else 23.4, "target": 60 if printing else 0, "power": 0.31 if printing else 0},
             "fan": {"speed": 1.0 if printing else 0},
             "toolhead": {"position": [112.4, 98.1, 12.2, 1520.0], "homed_axes": "xyz"},
-            "gcode_move": {"speed_factor": 1.0},
+            "gcode_move": {"speed_factor": 1.0, "homing_origin": [0.0, 0.0, 0.06, 0.0]},
             "bed_mesh": {"profile_name": "default", "probed_matrix": [[0.02, -0.04, 0.05], [0.01, 0.0, -0.03], [0.06, 0.02, -0.01]]},
             "mcu": {"mcu_version": "v0.13.0-demo", "mcu_constants": {"MCU": "stm32f103xe"}, "last_stats": {"mcu_task_avg": 0.000021}},
             "system_stats": {"sysload": 0.31},
             "configfile": {"settings": {"printer": {"kinematics": "cartesian", "max_accel": 3000, "max_velocity": 300},
                                         "display": {"lcd_type": "st7920"}, "mcu": {"serial": "/dev/serial/by-id/usb-demo-if00"},
-                                        "extruder": {"pressure_advance": 0.04}, "bltouch": {}, "bed_mesh": {}},
+                                        "extruder": {"pressure_advance": 0.04}, "bed_mesh": {},
+                                        "bltouch": {"z_offset": 1.85}, "stepper_z": {"endstop_pin": "probe:z_virtual_endstop"}},
                            "warnings": []},
         }
 
@@ -175,6 +180,7 @@ def main():
         "id": "demo", "name": "Demo printer", "model": "Bed slinger, 220 mm", "firmware": "klipper", "board": "",
         "extruder": "direct", "display": "st7920", "notes": "",
         "server": {"type": "moonraker", "url": addr, "api_key": ""},
+        "first_layer_good": {"source": "probe", "section": "bltouch", "saved": 1.85, "live": 0.0, "mesh": "default", "at": time.time() - 3 * 86400},
         "slicer": {"id": "orca", "selection": {"follow": True}}}]}, open(os.path.join(data, "printers.json"), "w"))
     json.dump({"theme": "oled", "onboarded": True}, open(os.path.join(data, "prefs.json"), "w"))
 

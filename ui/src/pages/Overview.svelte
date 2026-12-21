@@ -2,8 +2,9 @@
   import { untrack } from 'svelte';
   import { app, go, printer, env, pendingCheckpoints, hasServer, refreshFacts } from '../lib/state.svelte.js';
   import { api, q } from '../lib/api.js';
-  import { health } from '../lib/engine.js';
+  import { findings as allFindings } from '../lib/engine.js';
   import { dur, temp, ago, fileName, cap, FIRMWARE_LABEL } from '../lib/format.js';
+  import NozzleHeight from '../components/NozzleHeight.svelte';
   import CheckpointBanner from '../components/CheckpointBanner.svelte';
   import { ExternalLink, Pencil, Thermometer, Flame, Timer, Activity, ArrowUpRight, PlugZap, RefreshCw, Layers, Fan, Gauge, CircleCheck } from '@lucide/svelte';
 
@@ -12,7 +13,7 @@
   const st = $derived(live?.status);
   const facts = $derived(p?.facts || {});
   const printing = $derived(['printing', 'paused'].includes(st?.state));
-  const findings = $derived(app.slicer?.found ? health(env()) : []);
+  const findings = $derived(allFindings(env(), !!app.slicer?.found));
   const web = $derived(p?.server?.web_url || p?.server?.url);
   const isMoon = $derived(p?.server?.type === 'moonraker');
 
@@ -72,14 +73,14 @@
   <div class="cols">
     <div class="card">
       <div class="card-h"><h3>Health</h3><span class="grow"></span><button class="btn sm ghost" onclick={() => go('diagnose')}>Diagnose <ArrowUpRight size={14} /></button></div>
-      {#if !app.slicer}<div class="card-b faint">Reading slicer settings…</div>
+      {#if !app.slicer && !findings.length}<div class="card-b faint">Reading slicer settings…</div>
       {:else if !findings.length}<div class="card-b ok"><CircleCheck size={16} /> Nothing looks off in your {app.slicer?.slicer?.name} settings{p.facts ? ' or against your printer limits' : ''}.</div>
       {:else}
         <div class="list">
           {#each findings.slice(0, 4) as f}
             <button class="li click" onclick={() => go('diagnose')}>
               <span class="badge {f.level}">{f.level === 'warn' ? 'Check' : 'Note'}</span><span class="truncate">{f.title}</span>
-              {#if f.source === 'printer'}<span class="faint tiny">vs printer</span>{/if}
+              {#if f.source === 'printer'}<span class="faint tiny">vs printer</span>{:else if f.source === 'z'}<span class="faint tiny">on the printer</span>{/if}
             </button>
           {/each}
         </div>
@@ -123,6 +124,8 @@
         {#if p.display_resolved}<div class="li"><span class="k">Screen</span><span>{p.display_label}</span>{#if p.display_supported}<button class="btn sm ghost" onclick={() => go('display')}>Design</button>{/if}</div>{/if}
       </div>
     </div>
+
+    {#if isMoon && live?.connected}<NozzleHeight />{/if}
 
     {#if printing}
       <div class="card">
