@@ -2,7 +2,7 @@
   import { untrack } from 'svelte';
   import { app, go, env, printer, pendingCheckpoints } from '../lib/state.svelte.js';
   import { api, q, errorText } from '../lib/api.js';
-  import { TOPICS, health } from '../lib/engine.js';
+  import { TOPICS, findings as allFindings } from '../lib/engine.js';
   import HealthList from '../components/HealthList.svelte';
   import CheckpointBanner from '../components/CheckpointBanner.svelte';
   import { Search, ScrollText, RotateCw, LoaderCircle, ChevronRight, CircleCheck } from '@lucide/svelte';
@@ -16,7 +16,7 @@
     for (const t of problems) if (!f || `${t.title} ${t.summary} ${t.look || ''} ${t.group}`.toLowerCase().includes(f)) (out[t.group] ||= []).push(t);
     return Object.entries(out);
   });
-  const findings = $derived(app.slicer?.found ? health(env()) : []);
+  const findings = $derived(allFindings(env(), !!app.slicer?.found));
   const isMoon = $derived(p?.server?.type === 'moonraker' && p?.server?.url);
   const warnings = $derived(p?.facts?.warnings || []);
   const pendingFor = id => pendingCheckpoints().some(c => c.topic === id);
@@ -91,8 +91,8 @@
     </div>
   {/if}
 
-  <div class="section-h"><h2>Settings health check</h2><span class="faint small">Things in your current settings that probably aren't what you meant</span></div>
-  {#if app.slicer?.found}<HealthList {findings} />{:else}<div class="card pad faint">{app.slicer ? 'Slicer settings not found.' : 'Loading…'}</div>{/if}
+  <div class="section-h"><h2>Settings health check</h2><span class="faint small">Things in your slicer and on your printer that probably aren't what you meant</span></div>
+  {#if app.slicer?.found || findings.length}<HealthList {findings} />{:else}<div class="card pad faint">{app.slicer ? 'Slicer settings not found.' : 'Loading…'}</div>{/if}
   <p class="faint small" style="margin-top:14px"><ScrollText size={13} /> Logs are read only. Nothing on the printer changes from this page.</p>
 </div>
 

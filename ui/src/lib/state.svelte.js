@@ -7,7 +7,7 @@ export const app = $state({
   ready: false, offline: false,
   printers: [], active: null, slicers: [], prefs: {}, kinds: {}, displayTypes: {}, dataDir: '', version: '', update: null, updating: false,
   slicer: null, slicerLoading: false,
-  live: null,
+  live: null, firstLayer: null, firstLayerError: '',
   route: parseHash(),
   palette: false, planOpen: false,
   toasts: [], dialog: null, printerEdit: null,
@@ -38,6 +38,7 @@ export function env() {
     config: S?.config || {}, sources: S?.sources || {}, key_types: S?.key_types || {}, native: S?.native || {},
     slicerId: S?.slicer?.id || p?.slicer?.id, slicerName: S?.slicer?.name || 'the slicer',
     checkpoints: S?.checkpoints || [], extruder: p?.extruder || '', firmware: p?.firmware, facts: p?.facts || {},
+    firstLayer: firstLayer(), firstLayerGood: p?.first_layer_good || null,
   };
 }
 export const pendingCheckpoints = () => (app.slicer?.checkpoints || []).filter(c => c.status === 'applied' && !c.outcome);
@@ -124,8 +125,34 @@ export async function loadSlicer(reload = false) {
 export async function switchPrinter(id) {
   if (id === app.active) return;
   await api('/api/printers/activate', { id });
-  app.active = id; app.slicer = null; app.live = null; app.plan = loadPlan(id); app.answers = {};
+  app.active = id; app.slicer = null; app.live = null; app.firstLayer = null; app.firstLayerError = ''; app.plan = loadPlan(id); app.answers = {};
+  firstLayerAt = 0;
   loadSlicer(); pollLive(true);
+}
+
+// ------------------------------------------------------------------ first layer (Z offset, mesh)
+let firstLayerAt = 0;
+export async function loadFirstLayer() {
+  const p = printer();
+  if (p?.server?.type !== 'moonraker' || !p.server.url) { app.firstLayer = null; return; }
+  firstLayerAt = Date.now();
+  const r = await api(q('/api/printer/first_layer', { printer: p.id }));
+  if (p.id !== app.active) return;
+  app.firstLayer = r.ok ? r.data : null;
+  app.firstLayerError = r.ok ? '' : errorText(r.data);
+}
+// The last full reading, with the live offset and state kept current by the status poll
+export function firstLayer() {
+  const f = app.firstLayer, s = app.live?.connected ? app.live.status : null;
+  return f?.supported && s ? { ...f, live: s.z_offset ?? f.live, state: s.state } : f;
+}
+export async function markFirstLayer() {
+  const r = await api('/api/printer/first_layer_good', { printer: app.active });
+  if (!r.ok) return fail(r, "Couldn't read the Z offset");
+  const i = app.printers.findIndex(p => p.id === r.data.id);
+  if (i >= 0) app.printers[i] = r.data;
+  await loadFirstLayer();
+  toast('Saved as your good first layer.', 'good');
 }
 
 // ------------------------------------------------------------------ live status
@@ -140,6 +167,7 @@ export async function pollLive(now = false) {
     }
   }
   const printing = ['printing', 'paused'].includes(app.live?.status?.state);
+  if (app.live?.connected && Date.now() - firstLayerAt > 120000) loadFirstLayer();
   liveTimer = setTimeout(pollLive, app.live?.connected ? (printing ? 2500 : 5000) : 15000);
 }
 
