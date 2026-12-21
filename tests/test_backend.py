@@ -125,6 +125,17 @@ FILES = {"display_custom.cfg": b"[display_data __stock_plus x]\nposition: 0, 0\n
 STATE = {"print": "standby", "klippy": "ready", "fail_restart": False}
 
 
+ZSTATE = {
+    "gcode_move": {"homing_origin": [0.0, 0.0, -0.05, 0.0]}, "toolhead": {"homed_axes": "xyz"}, "print_stats": {"state": "standby"},
+    "bed_mesh": {"profile_name": "default", "mesh_min": [10, 10], "mesh_max": [210, 210],
+                 "probed_matrix": [[0.0, 0.1, 0.2], [0.0, 0.1, 0.2], [0.0, 0.1, 0.2]]},
+    "configfile": {"save_config_pending": True, "save_config_pending_items": {"bltouch": {"z_offset": "1.9"}},
+                   "settings": {"bltouch": {"z_offset": 1.85, "x_offset": -40.0, "y_offset": -10.0}, "bed_mesh": {},
+                                "stepper_z": {"endstop_pin": "probe:z_virtual_endstop"},
+                                "safe_z_home": {"home_xy_position": [100.0, 120.0]}}},
+}
+
+
 class Fake(BaseHTTPRequestHandler):
     def log_message(self, *a):
         pass
@@ -141,6 +152,8 @@ class Fake(BaseHTTPRequestHandler):
             return self.j({"state": STATE["klippy"], "state_message": "", "hostname": "fake", "software_version": "v0.14"})
         if p.startswith("/printer/objects/query?configfile"):
             return self.j({"status": {"configfile": {"settings": {"display": {"lcd_type": "st7920"}, "printer": {"kinematics": "cartesian", "max_accel": 2500}}, "warnings": []}}})
+        if p.startswith("/printer/objects/query?gcode_move&bed_mesh"):
+            return self.j({"status": ZSTATE})
         if p.startswith("/printer/objects/query"):
             return self.j({"status": {"print_stats": {"state": STATE["print"], "filename": "", "print_duration": 0}, "webhooks": {"state": STATE["klippy"]}}})
         if p.startswith("/server/files/config/"):
@@ -211,6 +224,36 @@ except server.ApiError as e:
 check("updates listed", app.server_call(pid, "updates")["components"][0]["updates"] is True)
 live = app.live(pid)
 check("live status", live["connected"] and live["status"]["state"] == "standby", live)
+
+# first layer: Z offset, mesh and the remembered good height
+fl = app.first_layer(pid)
+check("Z offset read from the probe", (fl["source"], fl["section"], fl["saved"], fl["live"]) == ("probe", "bltouch", 1.85, -0.05), fl)
+check("waiting SAVE_CONFIG is seen", fl["pending"] and fl["pending_items"] == ["bltouch"])
+check("mesh height where the probe homes", fl["mesh"]["range"] == 0.2 and abs(fl["mesh"]["at_home"] - 0.05) < 1e-6, fl["mesh"])
+before_files = dict(FILES)
+g = app.first_layer_good(pid)["first_layer_good"]
+check("good first layer remembered", g["saved"] == 1.85 and g["live"] == -0.05 and app.printer(pid)["first_layer_good"] == g)
+check("remembering it writes nothing to the printer", FILES == before_files)
+app.save_printer({"id": pid, "notes": "x"})
+check("editing the printer keeps it", app.printer(pid).get("first_layer_good") == g)
+check("clearing it", app.first_layer_good(pid, clear=True)["first_layer_good"] is None)
+app.first_layer_good(pid)
+_z_settings = ZSTATE["configfile"]["settings"]
+ZSTATE["configfile"]["settings"] = {"stepper_z": {"endstop_pin": "PA7", "position_endstop": 0.5}}
+ZSTATE["bed_mesh"] = {"profile_name": "", "probed_matrix": [[]]}
+fl = app.first_layer(pid)
+check("Z endstop instead of a probe, no mesh", fl["source"] == "endstop" and fl["saved"] == 0.5 and not fl["mesh"]["loaded"] and fl["mesh"]["at_home"] is None, fl)
+ZSTATE["configfile"]["settings"] = {}
+ZSTATE["gcode_move"] = {}
+check("missing Z details don't break it", app.first_layer(pid)["saved"] is None)
+try:
+    app.first_layer_good(pid); check("nothing to remember is refused", False)
+except server.ApiError as e:
+    check("nothing to remember is refused", e.code == 400)
+app.save_printer({"id": pid, "server": {"type": "octoprint", "url": url}})
+check("OctoPrint: says it can't read the Z offset", app.first_layer(pid) == {"supported": False})
+app.save_printer({"id": pid, "server": {"type": "moonraker", "url": "192.168.1.50"}})
+check("new printer address forgets the old good height", "first_layer_good" not in app.printer(pid))
 fake.shutdown()
 
 # slicer folder picked in Settings (no --slicer-root)
@@ -250,6 +293,7 @@ if os.name != "nt" and sys.platform != "darwin":
 # ---------------------------------------------------------------- updates (fake GitHub)
 import hashlib  # noqa: E402
 import updater  # noqa: E402
+updater.__version__ = "2.0.0"  # the pretend releases below are 2.1.0, whatever this version really is
 
 check("version compare", updater.newer("2.1.0", "2.0.9") and updater.newer("v2.1.0", "2.1.0-beta.2")
       and not updater.newer("2.0.0", "2.0.0") and updater.newer("2.1.0-beta.2", "2.1.0-beta.1") and not updater.newer("1.9", "2.0.0"))

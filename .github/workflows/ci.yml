@@ -40,6 +40,8 @@ jobs:
         run: |
           npm ci --no-audit --no-fund
           npm run build
+      - name: First-layer rules
+        run: node tests/test_firstlayer.mjs
 
   # Every merge into main publishes a release (release.yml), so a pull request into
   # main must carry a new stable version and its CHANGELOG.md entry.

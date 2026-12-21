@@ -186,6 +186,8 @@ class App:
             key = body["server"].get("api_key")
             if key is not None and key != "********":
                 s["api_key"] = key.strip()
+            if s.get("url") != (p.get("server") or {}).get("url"):
+                p.pop("first_layer_good", None)  # may be a different printer now
             p["server"] = s
         if "slicer" in body and body["slicer"].get("id") in slicers.ADAPTERS:
             if p.get("slicer", {}).get("id") != body["slicer"]["id"]:
@@ -216,11 +218,12 @@ class App:
         return {"active": reg["active"]}
 
     def _update_printer(self, pid, fn):
-        reg = self.registry()
-        for x in reg["printers"]:
-            if x["id"] == pid:
-                fn(x)
-        self.save_json("printers.json", reg)
+        with self.lock:
+            reg = self.registry()
+            for x in reg["printers"]:
+                if x["id"] == pid:
+                    fn(x)
+            self.save_json("printers.json", reg)
 
     # ------------------------------------------------------------------ print server
     def client(self, p):
@@ -283,6 +286,30 @@ class App:
             if x.get("firmware") in (None, "", "unknown") and info.get("klipper"):
                 x["firmware"] = "klipper"
         self._update_printer(p["id"], upd)
+        return self.public_printer(self.printer(p["id"]))
+
+    def first_layer(self, pid=None):
+        """Z offset, mesh and pending saves, read fresh from the printer. Never changes it."""
+        p = self.printer(pid)
+        c = self.need_client(p)
+        if not hasattr(c, "first_layer"):  # OctoPrint has no way to read it without sending G-code
+            return {"supported": False}
+        try:
+            return c.first_layer()
+        except servers.ERRORS + (KeyError, TypeError) as e:
+            raise ApiError(502, "server", detail=str(e))
+
+    def first_layer_good(self, pid=None, clear=False):
+        """Remember the current Z offset as one that printed a good first layer (kept by Dial-in)."""
+        p = self.printer(pid)
+        good = None
+        if not clear:
+            fl = self.first_layer(p["id"])
+            if not fl.get("supported") or fl.get("live") is None:
+                raise ApiError(400, "server", detail="The printer didn't report its Z offset.")
+            good = {"source": fl["source"], "section": fl["section"], "saved": fl["saved"], "live": fl["live"],
+                    "mesh": fl["mesh"]["profile"], "at": time.time()}
+        self._update_printer(p["id"], lambda x: x.update({"first_layer_good": good}))
         return self.public_printer(self.printer(p["id"]))
 
     def server_call(self, pid, what, **kw):
@@ -725,6 +752,7 @@ def make_handler(app):
                 "/api/slicer": lambda: app.slicer_state(pid),
                 "/api/drift": lambda: app.drift(pid),
                 "/api/live": lambda: app.live(pid),
+                "/api/printer/first_layer": lambda: app.first_layer(pid),
                 "/api/printer/updates": lambda: app.server_call(pid, "updates"),
                 "/api/printer/files": lambda: app.server_call(pid, "files"),
                 "/api/printer/file": lambda: app.server_call(pid, "file", path=q.get("path", "")),
@@ -736,7 +764,8 @@ def make_handler(app):
             }
             if path in routes:
                 if path in ("/api/live", "/api/printer/updates", "/api/printer/files", "/api/printer/file",
-                            "/api/printer/history", "/api/printer/logs", "/api/display/current", "/api/display/live"):
+                            "/api/printer/history", "/api/printer/logs", "/api/display/current", "/api/display/live",
+                            "/api/printer/first_layer"):
                     # network calls: don't hold the app lock while waiting on the printer
                     try:
                         return self._send(200, routes[path]())
@@ -788,6 +817,7 @@ def make_handler(app):
                 "/api/update/install": lambda: app.update_call("install"),
                 "/api/printers/test": lambda: app.test_server(body),
                 "/api/printers/refresh": lambda: app.refresh_facts(pid),
+                "/api/printer/first_layer_good": lambda: app.first_layer_good(pid, bool(body.get("clear"))),
                 "/api/printer/write_config": lambda: app.server_call(pid, "write_config", path=body.get("path"),
                                                                      text=body.get("text", ""), restart=body.get("restart", True),
                                                                      expect_old=body.get("expect_old")),
